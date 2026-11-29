@@ -6,7 +6,7 @@ Dashboard full stack que **compara el clima de dos ciudades en tiempo real**. Co
 
 > 🌐 **Demo en vivo:** **https://weather-dashboard.duckdns.org** (AWS EC2 · HTTPS · usuario y contraseña en el correo de entrega) · [Swagger](https://weather-dashboard.duckdns.org/api/docs/)
 >
-> **Video de presentación:** [enlace pendiente]
+> 🎬 **Video de presentación:** [ver en Google Drive](https://drive.google.com/file/d/1R4U-s_yycp-P2vRhCPT2htcG2cB-SGP8/view?usp=sharing)
 
 **Stack:** Django 6 · Django REST Framework · Django Channels (Daphne) · Celery · PostgreSQL 17 · Redis 7 · LiteLLM + Gemini · React 19 · Vite · Ant Design · Recharts · Nginx · Docker Compose
 
@@ -492,8 +492,9 @@ docker compose up -d --build
 | Miércoles 25 nov | ~2 h | Proyecto Django, modelo, configuración por variables de entorno |
 | Jueves 26 nov | ~10 h | Docker, backend completo (caché, servicio, endpoints, CSV, Swagger, WebSockets) y frontend |
 | Viernes 27 nov | ~6 h 45 min | Frontend en Docker, consultas en paralelo, tests, Celery, diagrama, README, diseño minimalista e ícono del estado del cielo; inicio de la Parte B (LiteLLM, modelos del chat, tools) |
-| Sábado 28 / Domingo 29 nov | [pendiente] | [pendiente] |
-| **Total** | **[pendiente]** | |
+| Sábado 28 nov | ~5 h 25 min | Parte B completa: agente con tools, endpoints del chat, pestaña Asistente, tests y eval set; despliegue en AWS (EC2 + DuckDNS + Caddy con HTTPS) |
+| Domingo 29 nov | ~7 h | Autenticación básica en Caddy; interfaz más clara (guía de bienvenida, avisos agrupados, lista de ciudades del asistente, eliminar conversaciones); README, capturas y video |
+| **Total** | **~33 h 15 min** | |
 
 ---
 
