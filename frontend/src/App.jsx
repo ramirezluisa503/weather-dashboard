@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FloatButton, Spin, message } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
 import AssistantPanel from './components/AssistantPanel';
@@ -7,16 +7,34 @@ import ComparisonChart from './components/ComparisonChart';
 import HistoryTable from './components/HistoryTable';
 import Navbar from './components/Navbar';
 import WeatherCard from './components/WeatherCard';
+import Welcome from './components/Welcome';
 import useDashboard from './hooks/useDashboard';
 import useWeatherSocket from './hooks/useWeatherSocket';
 
 export default function App() {
   const [view, setView] = useState('comparison');
-  const [cities, setCities] = useState({ city1: 'Bogota', city2: 'Medellin' });
+  // Sin ciudades al entrar: no se consulta nada hasta que el usuario presione Comparar
+  const [cities, setCities] = useState({ city1: '', city2: '' });
   const { data, error, loading, reload } = useDashboard(cities.city1, cities.city2);
+  // Guía de la página: completa al entrar; se oculta en cada comparación
+  const [guideOpen, setGuideOpen] = useState(true);
   const [historyVersion, setHistoryVersion] = useState(0);
-  // top: 90 → las notificaciones aparecen debajo de la navbar fija, sin taparla
-  const [messageApi, messageContext] = message.useMessage({ top: 90 });
+  // Mediciones nuevas que el usuario aún no ha visto: contador en la pestaña Histórico
+  const [unseenCount, setUnseenCount] = useState(0);
+  // top: 90 → debajo de la navbar fija; maxCount: 1 → nunca se apilan (un aviso nuevo reemplaza al anterior)
+  const [messageApi, messageContext] = message.useMessage({ top: 90, maxCount: 1 });
+
+  // Datos de las ciudades comparadas que llegan casi al mismo tiempo (Celery las refresca juntas):
+  // se juntan unos instantes para mostrar UN solo aviso y recargar el dashboard UNA sola vez
+  const pendingRef = useRef([]);
+  const flushTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(flushTimerRef.current), []);
+
+  // Cambiar de pestaña; al abrir el Histórico, las mediciones nuevas ya se vieron
+  const changeView = useCallback((nextView) => {
+    setView(nextView);
+    if (nextView === 'history') setUnseenCount(0);
+  }, []);
 
   // Qué hacer cuando el backend avisa por WebSocket que se guardó un dato nuevo
   const handleSocketEvent = useCallback(
@@ -26,14 +44,24 @@ export default function App() {
 
       // La tabla siempre se actualiza (muestra todas las ciudades)
       setHistoryVersion((version) => version + 1);
+      if (view !== 'history') setUnseenCount((count) => count + 1);
 
-      // El dashboard solo si la ciudad del aviso es una de las que se están comparando
+      // Aviso y recarga del dashboard SOLO para las ciudades que se están comparando
       const selected = [cities.city1, cities.city2].map((city) => city.toLowerCase());
-      if (selected.includes(weather.city.toLowerCase())) reload();
+      if (!selected.includes(weather.city.toLowerCase())) return;
 
-      messageApi.info(`Nuevo dato: ${weather.city} · ${weather.temperature.toFixed(1)} °C`);
+      pendingRef.current.push(weather);
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = setTimeout(() => {
+        const summary = pendingRef.current
+          .map((item) => `${item.city} ${item.temperature.toFixed(1)} °C`)
+          .join(' · ');
+        pendingRef.current = [];
+        reload();
+        messageApi.info(`Datos actualizados: ${summary}`);
+      }, 1500);
     },
-    [cities, reload, messageApi],
+    [cities, reload, messageApi, view],
   );
 
   const socketStatus = useWeatherSocket(handleSocketEvent);
@@ -42,16 +70,27 @@ export default function App() {
     <>
       {messageContext}
       <main className="app">
-        <Navbar view={view} onViewChange={setView} socketStatus={socketStatus} />
+        <Navbar
+          view={view}
+          onViewChange={changeView}
+          socketStatus={socketStatus}
+          historyBadge={unseenCount}
+        />
 
         {/* Las vistas se OCULTAN (hidden) en vez de desmontarse: así conservan su estado
             (por ejemplo, el filtro y la página de la tabla) al cambiar de pestaña */}
         <div className="view" hidden={view !== 'comparison'}>
+          {/* Guía de la página: se oculta al comparar y se puede volver a abrir */}
+          <Welcome open={guideOpen} onOpenChange={setGuideOpen} onNavigate={changeView} />
+
           <CitySelector
             initialCity1={cities.city1}
             initialCity2={cities.city2}
             loading={loading}
-            onCompare={(city1, city2) => setCities({ city1, city2 })}
+            onCompare={(city1, city2) => {
+              setCities({ city1, city2 });
+              setGuideOpen(false); // los resultados quedan arriba, a la vista
+            }}
           />
 
           {error && (
@@ -91,7 +130,7 @@ export default function App() {
 
         {/* El chat también se oculta en vez de desmontarse: conserva la conversación abierta */}
         <div className="view" hidden={view !== 'assistant'}>
-          <AssistantPanel />
+          <AssistantPanel refreshKey={historyVersion} />
         </div>
       </main>
 
@@ -101,9 +140,9 @@ export default function App() {
           className="assistant-fab"
           type="primary"
           icon={<RobotOutlined />}
-          tooltip="Pregúntale al asistente"
+          tooltip="Pregúntele al asistente"
           aria-label="Abrir el asistente virtual"
-          onClick={() => setView('assistant')}
+          onClick={() => changeView('assistant')}
         />
       )}
     </>

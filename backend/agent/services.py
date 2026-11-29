@@ -39,7 +39,7 @@ RETRYABLE_ERRORS = (
 
 UNAVAILABLE_MESSAGE = (
     "El asistente no está disponible en este momento (el servicio de IA está saturado o sin cupo). "
-    "Intenta de nuevo en un minuto."
+    "Inténtelo de nuevo en un minuto."
 )
 
 
@@ -62,7 +62,7 @@ Reglas obligatorias:
 explícitamente "todas las ciudades"). Si es ambigua o falta otro dato necesario, pide una aclaración en vez de suponer.
 6. Si la pregunta no trata del histórico del clima, explica amablemente que solo puedes responder sobre esos datos.
 7. Las fechas de la base de datos están en UTC. Hoy es {today} (UTC). Usa el formato AAAA-MM-DD en las tools.
-8. Responde en español, de forma breve y clara.
+8. Responde en español, de forma breve y clara, tratando al usuario de "usted".
 
 Ciudades con datos guardados: {", ".join(cities) or "ninguna todavía"}."""
 
@@ -147,7 +147,7 @@ def ask(conversation: Conversation, question: str) -> Message:
         answer, is_error = UNAVAILABLE_MESSAGE, True
     except Exception:
         logger.exception("Error inesperado en el agente conversation=%s", conversation.pk)
-        answer, is_error = "Ocurrió un error inesperado al procesar tu pregunta.", True
+        answer, is_error = "Ocurrió un error inesperado al procesar su pregunta.", True
 
     assistant_message = Message.objects.create(
         conversation=conversation,

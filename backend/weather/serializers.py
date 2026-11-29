@@ -31,6 +31,14 @@ class WeatherDataSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class AvailableCitySerializer(serializers.Serializer):
+    """Salida: una ciudad con mediciones guardadas (para la lista del asistente)."""
+
+    city = serializers.CharField()
+    measurements = serializers.IntegerField()
+    last_measurement = serializers.DateTimeField()
+
+
 class CityQuerySerializer(serializers.Serializer):
     """Entrada: ?city= (opcional) para filtrar el histórico."""
 

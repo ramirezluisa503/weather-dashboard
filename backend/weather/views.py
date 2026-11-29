@@ -9,7 +9,12 @@ from rest_framework.views import APIView
 
 from . import services
 from .pagination import StandardPagination
-from .serializers import CityQuerySerializer, DashboardQuerySerializer, WeatherDataSerializer
+from .serializers import (
+    AvailableCitySerializer,
+    CityQuerySerializer,
+    DashboardQuerySerializer,
+    WeatherDataSerializer,
+)
 from .services import CityNotFoundError, WeatherUnavailableError
 
 # Carácter invisible (BOM) al inicio del CSV para que Excel lo abra como UTF-8 (tildes correctas)
@@ -32,6 +37,18 @@ class WeatherListView(generics.ListAPIView):
         params = CityQuerySerializer(data=self.request.query_params)
         params.is_valid(raise_exception=True)
         return services.list_history(params.validated_data.get("city"))
+
+
+class AvailableCitiesView(APIView):
+    """GET /api/weather/cities/ : ciudades con mediciones guardadas (por las que se puede preguntar)."""
+
+    @extend_schema(
+        summary="Ciudades con mediciones guardadas",
+        responses={200: AvailableCitySerializer(many=True)},
+    )
+    def get(self, request):
+        cities = services.list_available_cities()
+        return Response(AvailableCitySerializer(cities, many=True).data)
 
 
 class DashboardDataView(APIView):

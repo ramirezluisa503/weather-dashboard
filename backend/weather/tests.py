@@ -178,6 +178,15 @@ class HistoryEndpointTests(TestCase):
         )
         self.assertEqual(len(lines), 2)  # encabezado + 1 fila de Medellin
 
+    def test_lista_ciudades_con_mediciones(self):
+        data = self.client.get("/api/weather/cities/").json()
+
+        # Ordenadas por nombre, con el conteo de cada una y su última medición
+        self.assertEqual([item["city"] for item in data], ["Bogota", "Medellin"])
+        self.assertEqual(data[0]["measurements"], 15)
+        self.assertEqual(data[1]["measurements"], 1)
+        self.assertIsNotNone(data[0]["last_measurement"])
+
 @TEST_SETTINGS
 @override_settings(WEATHER_TRACKED_CITIES=["Bogota", "Ciudadfalsa"])
 class RefreshTaskTests(TestCase):

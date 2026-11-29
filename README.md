@@ -14,18 +14,19 @@ Dashboard full stack que **compara el clima de dos ciudades en tiempo real**. Co
 
 ## Funcionalidades
 
-- **Comparación de dos ciudades** con tarjetas de temperatura, humedad y viento.
+- **Comparación de dos ciudades** con tarjetas de temperatura, humedad y viento. La página empieza sin datos: se consulta solo al presionar *Comparar*.
+- **Guía de bienvenida en lenguaje sencillo** (qué hace la página, cómo usarla en 3 pasos y qué más ofrece). Se oculta al comparar para dejar los resultados a la vista y se vuelve a abrir con *¿Cómo funciona?*. Textos en *usted* y mensajes de error que cualquier persona entiende (por ejemplo, *"No se pudo conectar con el servidor"* en vez de *"Failed to fetch"*).
 - **Ícono del estado real del cielo** (☀️ 🌤️ ☁️ 🌧️ ⛈️ ❄️ 🌫️, 🌙 de noche) y su descripción en español, tal como los reporta OpenWeather.
 - **Diseño minimalista:** fondo claro con un difuminado azul sutil; cada ciudad se colorea según su temperatura (frío, templado, cálido, caluroso).
 - **Gráfico de series de tiempo** comparando temperatura, humedad o viento de ambas ciudades.
-- **Histórico** en tabla con **paginación del servidor** y **filtro por ciudad**.
-- **Exportación a CSV** (exporta exactamente lo filtrado).
-- **Tiempo real:** la UI se actualiza sola cuando se guarda una medición nueva, con **reconexión automática** del WebSocket y estado de la conexión visible.
+- **Histórico** en tabla con **paginación del servidor** y **filtro por ciudad**, con un texto que explica qué contiene y mensajes claros cuando no hay datos.
+- **Exportación a CSV** (botón *Descargar para Excel (CSV)*): descarga **todas** las mediciones del filtro, no solo la página visible.
+- **Tiempo real:** la UI se actualiza sola cuando se guarda una medición nueva, con **reconexión automática** del WebSocket y estado de la conexión visible. Los avisos no saturan la pantalla: **un solo aviso agrupado** y solo de las ciudades que se están comparando, más un **contador de mediciones nuevas** en la pestaña Histórico (como los mensajes no leídos).
 - **Refresco automático:** Celery consulta las ciudades configuradas cada 10 minutos, aunque nadie use la app, así el histórico no tiene huecos.
 - **Resiliencia:** si OpenWeather falla, responde con el último dato guardado e informa al usuario.
 - **Responsive**, estados de carga y mensajes de error en español.
 - **API documentada** con Swagger.
-- **Asistente del clima (Parte B):** chat que responde preguntas sobre el histórico (*"¿cuál fue la humedad máxima en Medellín?"*) usando tools que consultan la base de datos; muestra la evidencia, se abstiene si no hay datos y conserva el historial de conversaciones.
+- **Asistente del clima (Parte B):** chat que responde preguntas sobre el histórico (*"¿cuál fue la humedad máxima en Medellín?"*) usando tools que consultan la base de datos; muestra la evidencia, se abstiene si no hay datos y conserva el historial de conversaciones. Incluye una **lista de ciudades con y sin datos** (con buscador, crece sola) y un recuadro de **qué se puede preguntar y qué no**.
 
 ---
 
@@ -162,7 +163,7 @@ weather-dashboard/
 │   │   ├── consumers.py           # consumer WebSocket
 │   │   ├── routing.py             # rutas WebSocket (/ws/weather/)
 │   │   ├── tasks.py               # tarea periódica de Celery
-│   │   ├── tests.py               # 14 tests del clima
+│   │   ├── tests.py               # 15 tests del clima
 │   │   ├── admin.py
 │   │   └── apps.py
 │   │
@@ -201,19 +202,25 @@ weather-dashboard/
         │   ├── weatherApi.js      # endpoints del clima
         │   └── chatApi.js         # endpoints del chat
         │
+        ├── constants/
+        │   └── cities.js          # ciudades sugeridas (lista única, DRY)
+        │
         ├── hooks/
         │   ├── useDashboard.js        # datos de las dos ciudades
         │   ├── useWeatherHistory.js   # histórico paginado
         │   ├── useWeatherSocket.js    # WebSocket con reconexión
-        │   └── useChat.js             # conversaciones y estado del agente
+        │   ├── useChat.js             # conversaciones y estado del agente
+        │   └── useAvailableCities.js  # ciudades con datos (se actualiza en vivo)
         │
         ├── components/
-        │   ├── Navbar.jsx             # navegación y estado en vivo
+        │   ├── Navbar.jsx             # navegación, estado en vivo y contador
+        │   ├── Welcome.jsx            # guía de bienvenida (se oculta al comparar)
         │   ├── CitySelector.jsx       # selección de ciudades
         │   ├── WeatherCard.jsx        # tarjeta del clima actual
         │   ├── ComparisonChart.jsx    # gráfico de comparación
         │   ├── HistoryTable.jsx       # tabla, filtro y exportar CSV
-        │   └── AssistantPanel.jsx     # chat con el asistente
+        │   ├── AssistantPanel.jsx     # chat con el asistente
+        │   └── CityAvailability.jsx   # ciudades con y sin datos (asistente)
         │
         └── utils/
             ├── weatherTheme.js    # color según la temperatura
@@ -229,6 +236,7 @@ weather-dashboard/
 | `GET` | `/api/dashboard-data/?city1=&city2=` | Endpoint optimizado del dashboard: clima actual de las dos ciudades + últimos 24 registros de cada una, en **una sola petición** |
 | `GET` | `/api/weather/?city=&page=&page_size=` | Histórico **paginado** (10 por defecto, máximo 100) con filtro opcional por ciudad |
 | `GET` | `/api/weather/export/?city=` | Exportación del histórico a **CSV** (streaming) |
+| `GET` | `/api/weather/cities/` | Ciudades con mediciones guardadas, cuántas tiene cada una y la última fecha (una sola consulta agregada). Alimenta la lista de ciudades del asistente |
 | `WS` | `/ws/weather/` | Eventos `weather_created` cada vez que se guarda una medición nueva |
 | `GET` / `POST` | `/api/chat/conversations/` | Lista las conversaciones (más reciente primero) / crea una |
 | `GET` | `/api/chat/conversations/<id>/` | Conversación con sus mensajes y las tools usadas |
@@ -260,6 +268,9 @@ Cada respuesta del clima actual incluye `"source": "cache" | "api" | "database"`
 | **Diseño minimalista** (fondo claro, tarjetas blancas, color por temperatura) | En un dashboard los protagonistas son los datos; las fotos de fondo saturaban la vista y obligaban a sombrear el texto. El color por temperatura se conserva porque aporta información | Fotos de fondo por temperatura (versión anterior) |
 | **Ícono según el estado real del cielo** | OpenWeather ya envía el estado del cielo en la misma respuesta (`weather[0]`): se guarda (`condition`, `description` en español con `lang=es`, `icon` con día/noche) y se traduce a un emoji. No requiere llamadas extra y no inventa datos | Deducir sol o nube a partir de la temperatura (podría ser falso) |
 | **Navbar con tres vistas** (Comparación / Histórico / Asistente) | Reduce el scroll; las vistas se ocultan sin desmontarse para conservar el filtro, la página de la tabla y la conversación abierta | Una sola página larga |
+| **Guía de bienvenida dentro de la pestaña Comparación** (se oculta al comparar) | Explica la app a cualquier persona sin un clic extra; al comparar, los resultados quedan arriba y la guía sigue disponible con *¿Cómo funciona?*. El estado se "sube" a `App` porque lo cambian la guía y el buscador | Landing page aparte (un paso más antes de ver la app) |
+| **Avisos agrupados + contador** en la pestaña Histórico | Celery refresca varias ciudades a la vez: un aviso por evento llenaba la pantalla. Se agrupan (1,5 s), solo de las ciudades comparadas, nunca se apilan (`maxCount: 1`) y el resto se cuenta sin interrumpir | Un aviso por cada medición |
+| **Lista de ciudades del asistente desde la API** (`/api/weather/cities/`) | El usuario sabe por qué ciudades puede preguntar antes de hacerlo; la lista sale de la BD y se refresca con el mismo evento WebSocket, sin código nuevo de tiempo real | Lista fija en el frontend (se desactualiza) |
 
 ---
 
@@ -277,7 +288,7 @@ Cada respuesta del clima actual incluye `"source": "cache" | "api" | "database"`
 
 ##  Tests
 
-El backend tiene **31 tests** (14 del clima + 17 del asistente). Con los contenedores encendidos:
+El backend tiene **32 tests** (15 del clima + 17 del asistente). Con los contenedores encendidos:
 
 ```bash
 docker compose exec backend python manage.py test -v 2
@@ -294,6 +305,7 @@ docker compose exec backend python manage.py test -v 2
 | `/dashboard-data/`: orden, 404, 503 y 400 | `test_devuelve_las_dos_ciudades_en_orden`, `test_ciudad_inexistente_responde_404`, `test_api_caida_sin_datos_responde_503`, `test_misma_ciudad_responde_400` |
 | `/weather/`: paginación, filtro y validación | `test_paginacion_del_backend`, `test_filtro_por_ciudad_normalizada`, `test_ciudad_con_caracteres_invalidos_responde_400` |
 | Exportación CSV filtrada | `test_exporta_csv_filtrado` |
+| `/weather/cities/`: ciudades ordenadas con su conteo y última medición | `test_lista_ciudades_con_mediciones` |
 | Tarea de Celery: se salta la caché y tolera el fallo de una ciudad | `test_refresca_las_ciudades_y_tolera_fallos` |
 
 - OpenWeather se **simula** con `unittest.mock`: los tests no dependen de internet ni de la cuota de la API.
@@ -394,7 +406,7 @@ Si el modelo principal responde que está saturado, sin cupo, con timeout o sin 
 ### Persistencia e interfaz
 
 - **Modelos:** `Conversation` → `Message` (pregunta o respuesta, con marca de error) → `ToolCall` (nombre, argumentos, resultado saneado, error y duración en ms). El historial sobrevive a recargar la página.
-- **Interfaz:** lista de conversaciones, indicador *"El asistente está consultando los datos…"* (estado del run), actualización optimista (la pregunta aparece al instante y se retira si falla) y la evidencia de las tools en un desplegable.
+- **Interfaz:** lista de conversaciones, indicador *"El asistente está consultando los datos…"* (estado del run), actualización optimista (la pregunta aparece al instante y se retira si falla) y la evidencia de las tools en un desplegable. A la izquierda, la **lista de ciudades** con y sin datos (con buscador; un clic escribe una pregunta de ejemplo sin enviarla, para no gastar cupo por accidente). En el chat vacío, el recuadro **¿Qué le puedo preguntar?**. La línea entre las conversaciones y el chat se puede **arrastrar** para ajustar el ancho (también con el teclado).
 
 ### Evaluación
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Table } from 'antd';
+import { Alert, Button, Input, Table, Tooltip } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { getExportUrl } from '../api/weatherApi';
 import useWeatherHistory from '../hooks/useWeatherHistory';
@@ -65,24 +65,35 @@ export default function HistoryTable({ refreshKey }) {
     }
   };
 
+  // El archivo trae TODAS las mediciones del filtro actual, no solo las de la página visible
+  const downloadHelp = city
+    ? `Descarga todas las mediciones de ${city} (no solo las de esta página) en un archivo CSV, que se abre con Excel o Google Sheets.`
+    : 'Descarga todas las mediciones guardadas (no solo las de esta página) en un archivo CSV, que se abre con Excel o Google Sheets.';
+
   return (
     <section className="history-card panel">
       <header className="history-card__header">
-        <h2>Histórico de mediciones</h2>
+        <div className="history-card__intro">
+          <h2>Histórico de mediciones</h2>
+          <p>
+            Aquí encuentra todas las mediciones guardadas: las que la página registra sola cada 10 minutos
+            y las de cada ciudad que usted compare. Puede buscar una ciudad, pasar de página y descargar
+            los datos para analizarlos en Excel.
+          </p>
+        </div>
         <div className="history-card__actions">
           <Input.Search
-            placeholder="Filtrar por ciudad"
+            placeholder="Buscar una ciudad"
             allowClear
             maxLength={100}
             onSearch={handleSearch}
-            aria-label="Filtrar por ciudad"
+            aria-label="Buscar una ciudad"
           />
-          <Button
-            icon={<DownloadOutlined />}
-            href={getExportUrl(city)}
-          >
-            Exportar CSV
-          </Button>
+          <Tooltip title={downloadHelp}>
+            <Button icon={<DownloadOutlined />} href={getExportUrl(city)}>
+              {city ? `Descargar ${city} (CSV)` : 'Descargar para Excel (CSV)'}
+            </Button>
+          </Tooltip>
         </div>
       </header>
 
@@ -103,13 +114,21 @@ export default function HistoryTable({ refreshKey }) {
         size="middle"
         scroll={{ x: 640 }}
         onChange={handleTableChange}
+        locale={{
+          // Con error no se dice "no hay mediciones" (sí las hay; no se pudieron cargar): basta el aviso rojo
+          emptyText: error
+            ? 'No se pudieron mostrar las mediciones.'
+            : city
+            ? `No hay mediciones de "${city}". Las ciudades se guardan cuando las compara en la pestaña Comparación.`
+            : 'Todavía no hay mediciones guardadas.',
+        }}
         pagination={{
           current: page,
           pageSize,
           total,
           showSizeChanger: true,
           pageSizeOptions: [10, 20, 50],
-          showTotal: (count) => `${count} registros`,
+          showTotal: (count) => `${count} mediciones`,
         }}
       />
     </section>

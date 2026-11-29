@@ -11,7 +11,7 @@ const STATUS_LABELS = {
 };
 
 // Navbar tipo cápsula: logo a la izquierda, enlaces de las vistas al centro y estado en vivo a la derecha
-export default function Navbar({ view, onViewChange, socketStatus }) {
+export default function Navbar({ view, onViewChange, socketStatus, historyBadge = 0 }) {
   return (
     <nav className="navbar" aria-label="Navegación principal">
       <div className="navbar__brand">
@@ -24,6 +24,8 @@ export default function Navbar({ view, onViewChange, socketStatus }) {
       <ul className="navbar__links">
         {VIEWS.map(({ value, label }) => {
           const isActive = view === value;
+          // Contador discreto de mediciones nuevas (como los "no leídos"): se borra al abrir el Histórico
+          const badge = value === 'history' && historyBadge > 0 ? historyBadge : 0;
           return (
             <li key={value}>
               <button
@@ -33,6 +35,11 @@ export default function Navbar({ view, onViewChange, socketStatus }) {
                 onClick={() => onViewChange(value)}
               >
                 {label}
+                {badge > 0 && (
+                  <span className="navbar__badge" aria-label={`${badge} mediciones nuevas`}>
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                )}
               </button>
             </li>
           );

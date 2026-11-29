@@ -113,6 +113,11 @@ def list_history(city: str | None = None):
         city = normalize_city(city)
     return repositories.list_weather(city)
 
+def list_available_cities() -> list[dict]:
+    """Ciudades por las que se puede preguntar al asistente (las que tienen mediciones)."""
+    return repositories.list_cities_with_counts()
+
+
 HISTORY_LIMIT = 24
 
 
