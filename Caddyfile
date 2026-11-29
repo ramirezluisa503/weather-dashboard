@@ -1,5 +1,9 @@
 # Caddy: proxy inverso con HTTPS automático (Let's Encrypt). Solo se usa en producción.
 {$SITE_DOMAIN} {
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+
 	encode gzip zstd
 
 	# API REST y WebSocket → backend (Daphne). Caddy reenvía los WebSocket automáticamente.

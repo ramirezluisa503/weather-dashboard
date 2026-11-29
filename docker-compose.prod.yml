@@ -12,6 +12,8 @@ services:
       - "443:443/udp"   # HTTP/3
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?falta BASIC_AUTH_USER en el .env}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?falta BASIC_AUTH_HASH en el .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data        # certificados HTTPS (no se pierden al reiniciar)
