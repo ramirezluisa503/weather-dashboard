@@ -243,6 +243,19 @@ class ChatApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Message.objects.count(), 0)
 
+    def test_eliminar_conversacion_borra_mensajes_y_tools(self):
+        message = Message.objects.create(conversation=self.conversation, role=Message.Role.ASSISTANT, content="ok")
+        ToolCall.objects.create(message=message, name="consultar_clima")
+        url = f"/api/chat/conversations/{self.conversation.pk}/"
+
+        response = self.client.delete(url)
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Conversation.objects.exists())
+        self.assertEqual(Message.objects.count(), 0)  # en cascada
+        self.assertEqual(ToolCall.objects.count(), 0)
+        self.assertEqual(self.client.delete(url).status_code, 404)  # ya no existe
+
     def test_conversacion_inexistente(self):
         response = self.client.post("/api/chat/conversations/9999/messages/", {"content": "Hola"}, format="json")
         self.assertEqual(response.status_code, 404)

@@ -796,6 +796,42 @@ button.city-chip:focus-visible {
   background: #e2e8f0;
 }
 
+/* Cada conversación con su papelera a la derecha (aparece al pasar el mouse) */
+.conversation-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.conversation-item .conversation {
+  padding-right: 34px; /* espacio para la papelera */
+}
+
+.conversation-item__delete.ant-btn {
+  position: absolute;
+  right: 4px;
+  color: #94a3b8;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.conversation-item:hover .conversation-item__delete,
+.conversation-item__delete:focus-visible,
+.conversation-item__delete.ant-popover-open {
+  opacity: 1;
+}
+
+.conversation-item__delete.ant-btn:not(:disabled):hover {
+  color: #dc2626;
+}
+
+/* Pantallas táctiles (sin "pasar el mouse"): la papelera siempre visible */
+@media (hover: none) {
+  .conversation-item__delete.ant-btn {
+    opacity: 1;
+  }
+}
+
 .conversation.is-active {
   background: #e0f2fe;
   color: #0369a1;
