@@ -1,3 +1,5 @@
+from django.db.models import Count, Max
+
 from .models import WeatherData
 
 
@@ -41,6 +43,19 @@ def get_recent_by_city(city: str, limit: int = 24) -> list[dict]:
         .values("timestamp", "temperature", "humidity", "wind_speed")[:limit]
     )
     return list(rows)[::-1]
+
+def list_cities_with_counts() -> list[dict]:
+    """Ciudades con mediciones guardadas: cuántas tiene cada una y la última fecha.
+
+    Una sola consulta agregada (GROUP BY city) en vez de una consulta por ciudad.
+    """
+    rows = (
+        WeatherData.objects.values("city")
+        .annotate(measurements=Count("id"), last_measurement=Max("timestamp"))
+        .order_by("city")
+    )
+    return list(rows)
+
 
 def filter_weather(city: str | None = None, start=None, end=None):
     """Mediciones filtradas por ciudad y/o rango de fechas (QuerySet, más reciente primero)."""

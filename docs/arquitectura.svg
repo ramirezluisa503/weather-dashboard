@@ -84,12 +84,13 @@
   <line x1="253" y1="313" x2="704" y2="313" stroke="#0ea5e9" stroke-width="2.4" marker-end="url(#a-sky)"/>
   <text x="310" y="301" class="lt" style="fill:#0ea5e9">HTTP / JSON <tspan class="mut" font-weight="400">· peticiones REST</tspan></text>
   <rect x="310" y="323" width="360" height="140" rx="12" fill="#f1f5f9" fill-opacity="1" stroke="#0f172a" stroke-opacity="0.1"/>
-  <text x="326" y="345" class="mono" font-size="11.5" fill="#0369a1">/api/dashboard-data/</text><text x="486" y="345" class="mut">datos de las 2 ciudades</text>
-  <text x="326" y="367" class="mono" font-size="11.5" fill="#0369a1">/api/weather/</text><text x="486" y="367" class="mut">paginado · filtro por ciudad</text>
-  <text x="326" y="389" class="mono" font-size="11.5" fill="#0369a1">/api/weather/export/</text><text x="486" y="389" class="mut">CSV en streaming</text>
-  <text x="326" y="411" class="mono" font-size="11.5" fill="#0369a1">/api/chat/conversations/</text>
-  <text x="340" y="428" class="mut">↳ chat con el asistente · máx. 10/min</text>
-  <text x="326" y="450" class="mono" font-size="11.5" fill="#0369a1">/api/docs/</text><text x="486" y="450" class="mut">Swagger / OpenAPI</text>
+  <text x="326" y="342" class="mono" font-size="11.5" fill="#0369a1">/api/dashboard-data/</text><text x="486" y="342" class="mut">datos de las 2 ciudades</text>
+  <text x="326" y="361" class="mono" font-size="11.5" fill="#0369a1">/api/weather/</text><text x="486" y="361" class="mut">paginado · filtro por ciudad</text>
+  <text x="326" y="380" class="mono" font-size="11.5" fill="#0369a1">/api/weather/export/</text><text x="486" y="380" class="mut">CSV en streaming</text>
+  <text x="326" y="399" class="mono" font-size="11.5" fill="#0369a1">/api/weather/cities/</text><text x="486" y="399" class="mut">ciudades con datos</text>
+  <text x="326" y="418" class="mono" font-size="11.5" fill="#0369a1">/api/chat/conversations/</text>
+  <text x="340" y="434" class="mut">↳ chat con el asistente · máx. 10/min</text>
+  <text x="326" y="453" class="mono" font-size="11.5" fill="#0369a1">/api/docs/</text><text x="486" y="453" class="mut">Swagger / OpenAPI</text>
 
   <!-- Navegador → Frontend -->
   <path d="M140 472 V505 H470 V552" fill="none" stroke="#0ea5e9" stroke-opacity="0.75" stroke-width="2" marker-end="url(#a-sky)"/>
