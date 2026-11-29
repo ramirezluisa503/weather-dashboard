@@ -135,7 +135,8 @@ weather-dashboard/
 │
 ├── docs/
 │   ├── arquitectura.svg           # diagrama de arquitectura
-│   └── captura-dashboard.jpg      # captura para el README
+│   ├── captura-dashboard.jpg      # captura de la comparación (README)
+│   └── captura-asistente.jpg      # captura del asistente (README)
 │
 ├── backend/                       # Django + DRF + Channels
 │   ├── Dockerfile                 # Python 3.13-slim
@@ -348,9 +349,11 @@ La pestaña **Asistente** (también accesible con el botón flotante 🤖 de las
 
 - *¿Cuál es la temperatura promedio de Bogotá?*
 - *¿Cuál fue la humedad máxima en Medellín entre el 26 y el 28 de noviembre?*
-- *Muéstrame las últimas 5 mediciones de Cali*
+- *Muestre las últimas 5 mediciones de Cali*
 
 Cada respuesta muestra, en un desplegable, **qué tools usó el agente, con qué argumentos y qué devolvieron**.
+
+![Pestaña Asistente: ciudades con datos a la izquierda y el recuadro de qué se puede preguntar](docs/captura-asistente.jpg)
 
 ### Cómo funciona
 
