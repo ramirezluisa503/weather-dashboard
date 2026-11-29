@@ -4,7 +4,7 @@ Dashboard full stack que **compara el clima de dos ciudades en tiempo real**. Co
 
 ![Captura del dashboard comparando Bogotá y Cartagena](docs/captura-dashboard.jpg)
 
-> 🌐 **Demo en vivo:** **https://weather-dashboard.duckdns.org** (AWS EC2 · HTTPS) · [Swagger](https://weather-dashboard.duckdns.org/api/docs/)
+> 🌐 **Demo en vivo:** **https://weather-dashboard.duckdns.org** (AWS EC2 · HTTPS · usuario y contraseña en el correo de entrega) · [Swagger](https://weather-dashboard.duckdns.org/api/docs/)
 >
 > **Video de presentación:** [enlace pendiente]
 
@@ -91,6 +91,7 @@ Definidas en `.env` (no se versiona) a partir de [`.env.example`](.env.example) 
 | `LLM_FALLBACK_MODELS` | Modelos de respaldo si el principal está saturado o sin cupo, separados por coma | `gemini/gemini-3.1-flash-lite` |
 | `SITE_DOMAIN` | Solo producción: dominio público para el que Caddy obtiene el certificado HTTPS | `weather-dashboard.duckdns.org` |
 | `DJANGO_NUM_PROXIES` | Proxies delante de Django: `1` detrás de Caddy (el límite de peticiones usa la IP real y los enlaces salen en `https`); `0` en local | `0` |
+| `BASIC_AUTH_USER` / `BASIC_AUTH_HASH` | Solo producción: usuario y hash bcrypt de la contraseña de la autenticación básica (Caddy). El hash se genera con `caddy hash-password` y va entre comillas simples (tiene signos `$`) | — |
 
 El frontend usa además `VITE_API_URL` (argumento de build, por defecto `http://localhost:8000`): es la URL del backend **tal como la ve el navegador**, no el contenedor.
 
@@ -444,6 +445,7 @@ Internet ──https──▶ Caddy :443 ──┬─ /api/*, /ws/* ─▶ backe
 
 **Seguridad del despliegue**
 
+- **Autenticación básica en Caddy:** todo el sitio (frontend, API, WebSocket y Swagger) pide usuario y contraseña. En el servidor solo se guarda el hash bcrypt, y la app no cambia (en local no aplica). Si faltan las variables, Docker Compose no arranca y muestra un error claro. Las credenciales van en el correo de entrega, no en el repositorio.
 - **Un solo punto de entrada:** solo Caddy publica puertos (80/443). El *security group* de AWS abre 80 y 443 a internet y **SSH solo para mi IP**; los puertos 8000, 5173, 5432 y 6379 están cerrados desde afuera.
 - **Mismo dominio para el frontend y la API:** sin problemas de CORS, y el WebSocket va cifrado (`wss://`).
 - `DEBUG=False`, contraseñas de PostgreSQL y `SECRET_KEY` generadas aleatoriamente en el servidor, `.env` con permisos `600` (nunca en Git), cabeceras HSTS, `nosniff` y `Referrer-Policy`, y `/admin/` sin publicar.
@@ -455,7 +457,9 @@ Internet ──https──▶ Caddy :443 ──┬─ /api/*, /ws/* ─▶ backe
 ```bash
 git clone https://github.com/ramirezluisa503/weather-dashboard.git && cd weather-dashboard
 cp .env.example .env     # completar: API keys, contraseñas, DJANGO_DEBUG=False,
-                         # DJANGO_ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, SITE_DOMAIN, DJANGO_NUM_PROXIES=1
+                         # DJANGO_ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, SITE_DOMAIN, DJANGO_NUM_PROXIES=1,
+                         # BASIC_AUTH_USER y BASIC_AUTH_HASH='...' (hash de:
+                         #   docker run --rm -it caddy:2-alpine caddy hash-password)
 echo "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml" >> .env
 docker compose up -d --build
 ```
