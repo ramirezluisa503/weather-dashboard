@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Input, Select, Spin, Tag } from 'antd';
-import { PlusOutlined, SendOutlined } from '@ant-design/icons';
+import { Alert, Button, Input, Popconfirm, Select, Spin, Tag } from 'antd';
+import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import useChat from '../hooks/useChat';
 import CityAvailability from './CityAvailability';
 
@@ -66,6 +66,31 @@ const SIDEBAR_MAX = 420;
 const KEYBOARD_STEP = 16;
 const clampWidth = (width) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width));
 
+// Papelera con confirmación (las conversaciones son compartidas: borrar no se puede deshacer)
+function DeleteConversationButton({ onConfirm, disabled, className }) {
+  return (
+    <Popconfirm
+      title="¿Eliminar esta conversación?"
+      description="Se borrarán sus mensajes. No se puede deshacer."
+      okText="Eliminar"
+      cancelText="Cancelar"
+      okButtonProps={{ danger: true }}
+      onConfirm={onConfirm}
+      disabled={disabled}
+    >
+      <Button
+        type="text"
+        size="small"
+        className={className}
+        icon={<DeleteOutlined />}
+        disabled={disabled}
+        aria-label="Eliminar conversación"
+        title="Eliminar conversación"
+      />
+    </Popconfirm>
+  );
+}
+
 function ToolCalls({ tools }) {
   if (!tools?.length) return null;
   return (
@@ -87,8 +112,17 @@ function ToolCalls({ tools }) {
 }
 
 export default function AssistantPanel({ refreshKey }) {
-  const { conversations, activeId, messages, thinking, error, openConversation, startConversation, sendMessage } =
-    useChat();
+  const {
+    conversations,
+    activeId,
+    messages,
+    thinking,
+    error,
+    openConversation,
+    startConversation,
+    sendMessage,
+    deleteConversation,
+  } = useChat();
   const [draft, setDraft] = useState('');
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
   const [resizing, setResizing] = useState(false);
@@ -189,7 +223,7 @@ export default function AssistantPanel({ refreshKey }) {
           ) : (
             <ul className="assistant__conversations">
               {conversations.map((conversation) => (
-                <li key={conversation.id}>
+                <li key={conversation.id} className="conversation-item">
                   <button
                     type="button"
                     className={conversation.id === activeId ? 'conversation is-active' : 'conversation'}
@@ -198,6 +232,12 @@ export default function AssistantPanel({ refreshKey }) {
                   >
                     {conversation.title || 'Sin título'}
                   </button>
+                  {/* No se puede borrar la conversación abierta mientras el agente está respondiendo */}
+                  <DeleteConversationButton
+                    className="conversation-item__delete"
+                    disabled={thinking && conversation.id === activeId}
+                    onConfirm={() => deleteConversation(conversation.id)}
+                  />
                 </li>
               ))}
             </ul>
@@ -213,6 +253,9 @@ export default function AssistantPanel({ refreshKey }) {
             onChange={openConversation}
             options={conversationOptions}
           />
+          {activeId && (
+            <DeleteConversationButton disabled={thinking} onConfirm={() => deleteConversation(activeId)} />
+          )}
         </div>
 
         <div className="assistant__chat">

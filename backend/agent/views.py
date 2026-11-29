@@ -22,8 +22,9 @@ class ConversationListCreateView(generics.ListCreateAPIView):
     serializer_class = ConversationSerializer
 
 
-class ConversationDetailView(generics.RetrieveAPIView):
-    """GET: una conversación con sus mensajes y las tools que usó el agente."""
+class ConversationDetailView(generics.RetrieveDestroyAPIView):
+    """GET: una conversación con sus mensajes y las tools que usó el agente.
+    DELETE: la elimina junto con sus mensajes y tool calls (en cascada) → 204."""
 
     authentication_classes = []
     # Evita el problema N+1: trae mensajes y tool calls en pocas consultas

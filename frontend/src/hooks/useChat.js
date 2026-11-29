@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   askQuestion,
   createConversation,
+  deleteConversation as deleteConversationRequest,
   getConversation,
   listConversations,
 } from '../api/chatApi';
@@ -42,6 +43,21 @@ export default function useChat() {
     setError(null);
   }, []);
 
+  // Elimina una conversación; si era la abierta, el chat queda vacío listo para una nueva
+  const deleteConversation = useCallback(
+    async (id) => {
+      setError(null);
+      try {
+        await deleteConversationRequest(id);
+        setConversations((previous) => previous.filter((conversation) => conversation.id !== id));
+        if (id === activeId) startConversation();
+      } catch (err) {
+        setError(err.message);
+      }
+    },
+    [activeId, startConversation],
+  );
+
   // Devuelve true si el agente respondió; false si hubo un error (para devolver el texto al input)
   const sendMessage = useCallback(
     async (text) => {
@@ -72,5 +88,15 @@ export default function useChat() {
     [activeId, refreshConversations],
   );
 
-  return { conversations, activeId, messages, thinking, error, openConversation, startConversation, sendMessage };
+  return {
+    conversations,
+    activeId,
+    messages,
+    thinking,
+    error,
+    openConversation,
+    startConversation,
+    sendMessage,
+    deleteConversation,
+  };
 }

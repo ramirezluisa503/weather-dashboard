@@ -175,7 +175,7 @@ weather-dashboard/
 │       ├── serializers.py
 │       ├── views.py               # endpoints del chat (con límite)
 │       ├── urls.py
-│       ├── tests.py               # 17 tests (LLM simulado)
+│       ├── tests.py               # 18 tests (LLM simulado)
 │       ├── evals/eval_set.json    # 8 preguntas de evaluación
 │       └── management/commands/
 │           └── run_evals.py       # eval contra el LLM real
@@ -240,7 +240,7 @@ weather-dashboard/
 | `GET` | `/api/weather/cities/` | Ciudades con mediciones guardadas, cuántas tiene cada una y la última fecha (una sola consulta agregada). Alimenta la lista de ciudades del asistente |
 | `WS` | `/ws/weather/` | Eventos `weather_created` cada vez que se guarda una medición nueva |
 | `GET` / `POST` | `/api/chat/conversations/` | Lista las conversaciones (más reciente primero) / crea una |
-| `GET` | `/api/chat/conversations/<id>/` | Conversación con sus mensajes y las tools usadas |
+| `GET` / `DELETE` | `/api/chat/conversations/<id>/` | Conversación con sus mensajes y las tools usadas / la elimina junto con sus mensajes y tool calls (en cascada, `204`) |
 | `POST` | `/api/chat/conversations/<id>/messages/` | Envía una pregunta al agente y devuelve la respuesta con su evidencia (máximo 10 por minuto) |
 
 La ruta de la prueba `GET /weather/` se expone como `/api/weather/` (prefijo `/api/` para separar la API de otras rutas). Documentación interactiva en **`/api/docs/`**.
@@ -289,7 +289,7 @@ Cada respuesta del clima actual incluye `"source": "cache" | "api" | "database"`
 
 ##  Tests
 
-El backend tiene **32 tests** (15 del clima + 17 del asistente). Con los contenedores encendidos:
+El backend tiene **33 tests** (15 del clima + 18 del asistente). Con los contenedores encendidos:
 
 ```bash
 docker compose exec backend python manage.py test -v 2
@@ -324,6 +324,7 @@ docker compose exec backend python manage.py test -v 2
 | Contexto de la conversación, argumentos inválidos sin romper, límite de pasos | `test_envia_el_historial_como_contexto`, `test_argumentos_invalidos_no_rompen_el_agente`, `test_limite_de_pasos` |
 | LLM caído → mensaje claro · modelo de respaldo ante un 503 | `test_llm_no_disponible`, `test_usa_el_modelo_de_respaldo` |
 | Endpoints: 201 con historial persistente, 400, 404 y 429 al pasar el límite | `test_pregunta_y_detalle`, `test_pregunta_vacia`, `test_conversacion_inexistente`, `test_limite_de_peticiones` |
+| Eliminar una conversación borra sus mensajes y tool calls (204, y luego 404) | `test_eliminar_conversacion_borra_mensajes_y_tools` |
 
 **Eval set del agente** (LLM real): ver [Evaluación](#evaluación).
 
@@ -338,7 +339,7 @@ docker compose exec backend python manage.py test -v 2
 - **En local, el backend usa el servidor de desarrollo** (`runserver` con Daphne) con `DEBUG=True` y recarga automática; en producción corre Daphne directo con `DEBUG=False`. El panel `/admin/` no se publica en producción (sus estilos necesitarían servir archivos estáticos aparte).
 - **Despliegue en una sola máquina** (`t3.small`, 2 GB): sin alta disponibilidad, PostgreSQL en un contenedor (no un servicio administrado como RDS) y sin copias de seguridad automáticas. Las actualizaciones son manuales (`git pull`), sin CI/CD.
 - Frontend en **JavaScript** por tiempo; con más tiempo usaría TypeScript.
-- **Asistente:** el filtro compara el nombre de la ciudad tal como se guardó: *"Tokio"* no encuentra los datos guardados como *"Tokyo"*. Se mitiga enviando al modelo la lista de ciudades guardadas; mejora: alias o búsqueda sin tildes. Depende del cupo gratuito de Gemini (mitigado con modelo de respaldo y límite de peticiones), responde sin streaming y no hay usuarios: todas las conversaciones son compartidas.
+- **Asistente:** el filtro compara el nombre de la ciudad tal como se guardó: *"Tokio"* no encuentra los datos guardados como *"Tokyo"*. Se mitiga enviando al modelo la lista de ciudades guardadas; mejora: alias o búsqueda sin tildes. Depende del cupo gratuito de Gemini (mitigado con modelo de respaldo y límite de peticiones), responde sin streaming y no hay usuarios: todas las conversaciones son compartidas, así que cualquiera que entre puede borrarlas (por eso solo se eliminan de a una y con confirmación; en producción la autenticación básica limita quién entra). Mejora: conversaciones por usuario cuando haya login.
 - Mejoras posibles: integración continua (GitHub Actions) para correr los tests en cada push.
 
 ---
@@ -409,11 +410,11 @@ Si el modelo principal responde que está saturado, sin cupo, con timeout o sin 
 ### Persistencia e interfaz
 
 - **Modelos:** `Conversation` → `Message` (pregunta o respuesta, con marca de error) → `ToolCall` (nombre, argumentos, resultado saneado, error y duración en ms). El historial sobrevive a recargar la página.
-- **Interfaz:** lista de conversaciones, indicador *"El asistente está consultando los datos…"* (estado del run), actualización optimista (la pregunta aparece al instante y se retira si falla) y la evidencia de las tools en un desplegable. A la izquierda, la **lista de ciudades** con y sin datos (con buscador; un clic escribe una pregunta de ejemplo sin enviarla, para no gastar cupo por accidente). En el chat vacío, el recuadro **¿Qué le puedo preguntar?**. La línea entre las conversaciones y el chat se puede **arrastrar** para ajustar el ancho (también con el teclado).
+- **Interfaz:** lista de conversaciones, indicador *"El asistente está consultando los datos…"* (estado del run), actualización optimista (la pregunta aparece al instante y se retira si falla) y la evidencia de las tools en un desplegable. A la izquierda, la **lista de ciudades** con y sin datos (con buscador; un clic escribe una pregunta de ejemplo sin enviarla, para no gastar cupo por accidente). En el chat vacío, el recuadro **¿Qué le puedo preguntar?**. La línea entre las conversaciones y el chat se puede **arrastrar** para ajustar el ancho (también con el teclado). Cada conversación se puede **eliminar** con la papelera, previa confirmación.
 
 ### Evaluación
 
-Además de los 17 tests con el LLM simulado, un **eval set de 8 preguntas** ([`agent/evals/eval_set.json`](backend/agent/evals/eval_set.json)) mide el comportamiento del **modelo real**:
+Además de los 18 tests con el LLM simulado, un **eval set de 8 preguntas** ([`agent/evals/eval_set.json`](backend/agent/evals/eval_set.json)) mide el comportamiento del **modelo real**:
 
 ```bash
 docker compose exec backend python manage.py run_evals

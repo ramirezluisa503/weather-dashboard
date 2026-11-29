@@ -6,5 +6,7 @@ export const createConversation = () => request('/chat/conversations/', { method
 
 export const getConversation = (id) => request(`/chat/conversations/${id}/`);
 
+export const deleteConversation = (id) => request(`/chat/conversations/${id}/`, { method: 'DELETE' });
+
 export const askQuestion = (id, content) =>
   request(`/chat/conversations/${id}/messages/`, { method: 'POST', body: { content } });
