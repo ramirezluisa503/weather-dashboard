@@ -9,7 +9,11 @@
 	# API REST y WebSocket → backend (Daphne). Caddy reenvía los WebSocket automáticamente.
 	@backend path /api/* /ws/*
 	handle @backend {
-		reverse_proxy backend:8000
+		reverse_proxy backend:8000 {
+			# La autenticación básica es solo de Caddy: la cabecera no llega a Django
+			# (DRF intentaría validarla contra sus propios usuarios y respondería 403)
+			header_up -Authorization
+		}
 	}
 
 	# Todo lo demás → frontend (Nginx con la SPA de React)
