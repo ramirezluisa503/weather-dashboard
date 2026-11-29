@@ -1,25 +1,8 @@
 import { useState } from 'react';
 import { AutoComplete, Button } from 'antd';
 import { SearchOutlined, SwapOutlined } from '@ant-design/icons';
+import { SUGGESTED_CITIES } from '../constants/cities';
 
-const SUGGESTED_CITIES = [
-  'Bogota',
-  'Medellin',
-  'Cali',
-  'Barranquilla',
-  'Cartagena',
-  'Bucaramanga',
-  'Pereira',
-  'Manizales',
-  'Santa Marta',
-  'Leticia',
-  'Madrid',
-  'Lima',
-  'Buenos Aires',
-  'London',
-  'Tokyo',
-  'New York',
-];
 const CITY_OPTIONS = SUGGESTED_CITIES.map((city) => ({ value: city }));
 
 const filterCity = (input, option) =>
@@ -41,11 +24,11 @@ export default function CitySelector({
     const second = city2.trim();
 
     if (!first || !second) {
-      setError('Escribe las dos ciudades.');
+      setError('Escriba las dos ciudades.');
       return;
     }
     if (first.toLowerCase() === second.toLowerCase()) {
-      setError('Elige dos ciudades diferentes.');
+      setError('Elija dos ciudades diferentes.');
       return;
     }
     setError(null);
@@ -68,8 +51,8 @@ export default function CitySelector({
         onChange={setCity1}
         options={CITY_OPTIONS}
         filterOption={filterCity}
-        placeholder="Primera ciudad"
-        aria-label="Primera ciudad"
+        placeholder="Ciudad 1"
+        aria-label="Ciudad 1"
         maxLength={100}
       />
       <Button
@@ -84,8 +67,8 @@ export default function CitySelector({
         onChange={setCity2}
         options={CITY_OPTIONS}
         filterOption={filterCity}
-        placeholder="Segunda ciudad"
-        aria-label="Segunda ciudad"
+        placeholder="Ciudad 2"
+        aria-label="Ciudad 2"
         maxLength={100}
       />
       <Button

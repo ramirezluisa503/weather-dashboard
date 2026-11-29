@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Empty, Input, Select, Spin, Tag } from 'antd';
+import { Alert, Button, Input, Select, Spin, Tag } from 'antd';
 import { PlusOutlined, SendOutlined } from '@ant-design/icons';
 import useChat from '../hooks/useChat';
+import CityAvailability from './CityAvailability';
 
 const SUGGESTIONS = [
   '¿Cuál es la temperatura promedio de Bogotá?',
   '¿Cuál fue la humedad máxima en Medellín?',
-  'Muéstrame las últimas 5 mediciones de Cali',
+  'Muestre las últimas 5 mediciones de Cali',
   '¿Cuál fue la temperatura mínima en Pereira?',
 ];
 
@@ -31,6 +32,40 @@ function toolSummary(tool) {
   return parts.filter(Boolean).join(' · ');
 }
 
+// Qué entiende el asistente y qué no: el usuario lo sabe ANTES de preguntar
+function HelpBox() {
+  return (
+    <div className="assistant-help">
+      <h3 className="assistant-help__title">💡 ¿Qué le puedo preguntar?</h3>
+      <div className="assistant-help__columns">
+        <div>
+          <h4>✅ Puede preguntar</h4>
+          <ul>
+            <li>Promedio, máximo o mínimo de temperatura, humedad o viento</li>
+            <li>Las últimas mediciones de una ciudad</li>
+            <li>Un rango de fechas (“esta semana”, “el 28 de noviembre”)</li>
+          </ul>
+        </div>
+        <div>
+          <h4>❌ No puedo responder</h4>
+          <ul>
+            <li>Pronósticos (“¿lloverá mañana?”)</li>
+            <li>Ciudades sin mediciones guardadas</li>
+            <li>Temas que no son del clima</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Ancho de la columna de conversaciones (ajustable arrastrando la línea divisoria)
+const SIDEBAR_DEFAULT = 260;
+const SIDEBAR_MIN = 180;
+const SIDEBAR_MAX = 420;
+const KEYBOARD_STEP = 16;
+const clampWidth = (width) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width));
+
 function ToolCalls({ tools }) {
   if (!tools?.length) return null;
   return (
@@ -51,11 +86,15 @@ function ToolCalls({ tools }) {
   );
 }
 
-export default function AssistantPanel() {
+export default function AssistantPanel({ refreshKey }) {
   const { conversations, activeId, messages, thinking, error, openConversation, startConversation, sendMessage } =
     useChat();
   const [draft, setDraft] = useState('');
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT);
+  const [resizing, setResizing] = useState(false);
+  const dragRef = useRef(null); // { startX, startWidth } mientras se arrastra
   const messagesRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Al llegar un mensaje nuevo, baja al final de la conversación
   useEffect(() => {
@@ -71,6 +110,39 @@ export default function AssistantPanel() {
     if (!ok) setDraft(question); // si falló, la pregunta vuelve al input para reintentar
   };
 
+  // Clic en una ciudad de la lista: escribe una pregunta de ejemplo (el usuario la revisa y la envía)
+  const handleAsk = (question) => {
+    setDraft(question);
+    inputRef.current?.focus();
+  };
+
+  // ----- Línea divisoria ajustable (mouse, dedo o teclado) -----
+  const handleResizeStart = (event) => {
+    event.preventDefault(); // evita seleccionar texto al arrastrar
+    event.currentTarget.setPointerCapture(event.pointerId); // sigue el puntero aunque salga de la línea
+    dragRef.current = { startX: event.clientX, startWidth: sidebarWidth };
+    setResizing(true);
+  };
+
+  const handleResizeMove = (event) => {
+    if (!dragRef.current) return;
+    const { startX, startWidth } = dragRef.current;
+    setSidebarWidth(clampWidth(startWidth + event.clientX - startX));
+  };
+
+  const handleResizeEnd = () => {
+    dragRef.current = null;
+    setResizing(false);
+  };
+
+  const handleResizeKey = (event) => {
+    if (event.key === 'ArrowLeft') setSidebarWidth((width) => clampWidth(width - KEYBOARD_STEP));
+    else if (event.key === 'ArrowRight') setSidebarWidth((width) => clampWidth(width + KEYBOARD_STEP));
+    else if (event.key === 'Home') setSidebarWidth(SIDEBAR_DEFAULT);
+    else return;
+    event.preventDefault();
+  };
+
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -81,106 +153,133 @@ export default function AssistantPanel() {
   const conversationOptions = conversations.map((c) => ({ value: c.id, label: c.title || 'Sin título' }));
 
   return (
-    <section className="assistant panel">
-      {/* PC: lista de conversaciones a la izquierda */}
-      <aside className="assistant__sidebar">
-        <Button type="primary" icon={<PlusOutlined />} block onClick={startConversation}>
-          Nueva conversación
-        </Button>
-        {conversations.length === 0 ? (
-          <p className="assistant__hint">Aún no hay conversaciones.</p>
-        ) : (
-          <ul className="assistant__conversations">
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <button
-                  type="button"
-                  className={conversation.id === activeId ? 'conversation is-active' : 'conversation'}
-                  onClick={() => openConversation(conversation.id)}
-                  title={conversation.title}
-                >
-                  {conversation.title || 'Sin título'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
+    <div className="assistant-layout">
+      <CityAvailability refreshKey={refreshKey} onAsk={handleAsk} />
 
-      {/* Celular: botón y selector en lugar de la lista */}
-      <div className="assistant__mobile-bar">
-        <Button icon={<PlusOutlined />} onClick={startConversation} aria-label="Nueva conversación" />
-        <Select
-          placeholder="Conversaciones anteriores"
-          value={activeId ?? undefined}
-          onChange={openConversation}
-          options={conversationOptions}
+      {/* El ancho va en una variable CSS: así el diseño de celular (una columna) sigue mandando */}
+      <section
+        className={resizing ? 'assistant panel is-resizing' : 'assistant panel'}
+        style={{ '--sidebar-width': `${sidebarWidth}px` }}
+      >
+        <div
+          className="assistant__resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Ajustar el ancho de la lista de conversaciones"
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          title="Arrastre para ajustar el ancho · doble clic para restablecer"
+          onPointerDown={handleResizeStart}
+          onPointerMove={handleResizeMove}
+          onPointerUp={handleResizeEnd}
+          onPointerCancel={handleResizeEnd}
+          onDoubleClick={() => setSidebarWidth(SIDEBAR_DEFAULT)}
+          onKeyDown={handleResizeKey}
         />
-      </div>
 
-      <div className="assistant__chat">
-        <header className="assistant__header">
-          <h2>Asistente del clima</h2>
-          <p>Responde con los datos guardados en la base de datos: nunca inventa cifras.</p>
-        </header>
-
-        <div className="assistant__messages" ref={messagesRef}>
-          {messages.length === 0 && !thinking && (
-            <div className="assistant__empty">
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Pregúntame sobre el histórico del clima" />
-              <div className="assistant__suggestions">
-                {SUGGESTIONS.map((suggestion) => (
-                  <Button key={suggestion} onClick={() => handleSend(suggestion)}>
-                    {suggestion}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={`chat-message chat-message--${message.role}${message.is_error ? ' chat-message--error' : ''}`}
-            >
-              <div className="chat-message__bubble">{renderText(message.content)}</div>
-              {message.role === 'assistant' && <ToolCalls tools={message.tool_calls} />}
-            </div>
-          ))}
-
-          {thinking && (
-            <div className="chat-message chat-message--assistant">
-              <div className="chat-message__bubble chat-message__thinking">
-                <Spin size="small" /> El asistente está consultando los datos…
-              </div>
-            </div>
-          )}
-        </div>
-
-        {error && <Alert type="error" showIcon title={error} />}
-
-        <div className="assistant__composer">
-          <Input.TextArea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Escribe tu pregunta… (Enter para enviar, Shift + Enter para salto de línea)"
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            maxLength={1000}
-            disabled={thinking}
-            aria-label="Pregunta para el asistente"
-          />
-          <Button
-            type="primary"
-            icon={<SendOutlined />}
-            onClick={() => handleSend()}
-            loading={thinking}
-            disabled={!draft.trim()}
-          >
-            Enviar
+        {/* PC: lista de conversaciones a la izquierda */}
+        <aside className="assistant__sidebar">
+          <Button type="primary" icon={<PlusOutlined />} block onClick={startConversation}>
+            Nueva conversación
           </Button>
+          {conversations.length === 0 ? (
+            <p className="assistant__hint">Aún no hay conversaciones.</p>
+          ) : (
+            <ul className="assistant__conversations">
+              {conversations.map((conversation) => (
+                <li key={conversation.id}>
+                  <button
+                    type="button"
+                    className={conversation.id === activeId ? 'conversation is-active' : 'conversation'}
+                    onClick={() => openConversation(conversation.id)}
+                    title={conversation.title}
+                  >
+                    {conversation.title || 'Sin título'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+
+        {/* Celular: botón y selector en lugar de la lista */}
+        <div className="assistant__mobile-bar">
+          <Button icon={<PlusOutlined />} onClick={startConversation} aria-label="Nueva conversación" />
+          <Select
+            placeholder="Conversaciones anteriores"
+            value={activeId ?? undefined}
+            onChange={openConversation}
+            options={conversationOptions}
+          />
         </div>
-      </div>
-    </section>
+
+        <div className="assistant__chat">
+          <header className="assistant__header">
+            <h2>Asistente del clima</h2>
+            <p>Responde solo con las mediciones guardadas en la página: nunca inventa cifras.</p>
+          </header>
+
+          <div className="assistant__messages" ref={messagesRef}>
+            {messages.length === 0 && !thinking && (
+              <div className="assistant__empty">
+                <HelpBox />
+                <div className="assistant__suggestions">
+                  {SUGGESTIONS.map((suggestion) => (
+                    <Button key={suggestion} onClick={() => handleSend(suggestion)}>
+                      {suggestion}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={`chat-message chat-message--${message.role}${message.is_error ? ' chat-message--error' : ''}`}
+              >
+                <div className="chat-message__bubble">{renderText(message.content)}</div>
+                {message.role === 'assistant' && <ToolCalls tools={message.tool_calls} />}
+              </div>
+            ))}
+
+            {thinking && (
+              <div className="chat-message chat-message--assistant">
+                <div className="chat-message__bubble chat-message__thinking">
+                  <Spin size="small" /> El asistente está consultando los datos…
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && <Alert type="error" showIcon title={error} />}
+
+          <div className="assistant__composer">
+            <Input.TextArea
+              ref={inputRef}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Escriba su pregunta… (Enter para enviar, Shift + Enter para salto de línea)"
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              maxLength={1000}
+              disabled={thinking}
+              aria-label="Pregunta para el asistente"
+            />
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              onClick={() => handleSend()}
+              loading={thinking}
+              disabled={!draft.trim()}
+            >
+              Enviar
+            </Button>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
